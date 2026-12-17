@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MPWR : branches de longueur N → ∞</title>
+<meta name="claude:search" content="Explorateur interactif de la fraction de placements stables de grenouilles sur une étoile à k branches quand leur longueur N tend vers l’infini. On compare les courbes selon G ou selon k, avec des affinités symétriques signées ou un cycle +1/−α.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;
+--fond:#F3FAF7;--carte:#fff;--texte:#12355B;--doux:#54708a;--grille:#dbe7e3}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--fond:#0e1c2b;--carte:#142638;--texte:#e6f0f6;--doux:#9db4c6;--grille:#27405a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.45 "Fira Sans",system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:12px}
+header{background:linear-gradient(90deg,#12355B,#1B8A5A);color:#fff;border-radius:14px;padding:12px 18px}
+h1{font-size:1.3rem;margin:0}header p{margin:2px 0 0;opacity:.9}
+.grille{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
+@media(max-width:800px){.grille{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--carte);border:1.5px solid var(--c,#12355B);border-radius:12px;overflow:hidden;margin-bottom:12px}
+h2{margin:0;background:var(--c,#12355B);color:#fff;font-size:.95rem;padding:5px 12px}
+.in{padding:10px 12px}
+button{font:inherit;border:1.5px solid var(--grille);background:transparent;color:var(--texte);border-radius:8px;padding:4px 10px;cursor:pointer;margin:0 4px 6px 0}
+button[aria-pressed=true]{background:#1B8A5A;border-color:#1B8A5A;color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #E8700A;outline-offset:2px}
+input[type=range]{width:100%;accent-color:#1B8A5A}
+p{margin:6px 0}svg{display:block;width:100%;height:auto}svg text{fill:var(--doux);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Branches de longueur N → ∞ : quelle part des placements est stable ?</h1>
+<p>MPWR, question 8.7. Étoile T<sub>k,N</sub> : k branches fixées, chacune de longueur N.</p></header>
+<div class="grille">
+<div>
+<section><h2>Cadre d’étude</h2><div class="in">
+<p>Affinités</p><div id="mode"></div>
+<div id="za" hidden><label for="al">α = <b id="av">0.5</b></label><input id="al" type="range" min="0" max="3" step="0.25" value="0.5"></div>
+<p>Comparer les courbes</p><div id="cmp"></div>
+<p id="fl"></p><div id="fix"></div>
+</div></section>
+<section style="--c:#7B3FA0"><h2>N tend vers l’infini</h2><div class="in">
+<label for="n">Longueur maximale : <b id="nv">100</b></label><input id="n" type="range" min="20" max="300" step="10" value="100">
+<button id="play">Relancer l’animation</button>
+<svg id="star" viewBox="-110 -110 220 220" style="max-width:220px;margin:auto" role="img" aria-label="Étoile dont les branches s’allongent"></svg>
+</div></section>
+</div>
+<div>
+<section style="--c:#1971C2"><h2>Fraction de placements étiquetés stables (Monte-Carlo)</h2><div class="in">
+<svg id="g" viewBox="0 0 800 460" role="img" aria-label="Fraction stable selon la longueur N"></svg>
+<p id="leg"></p></div></section>
+<section style="--c:#D6336C"><h2>La limite (pointillés)</h2><div class="in">
+<p id="lim"></p>
+<p><b>Idée de preuve :</b> quand N est grand, les grenouilles sont presque sûrement très éloignées. Celle qui aime une autre gagne à sauter tout près d’elle.</p>
+<p><b>Attention :</b> une fraction qui tend vers 0 ne veut pas dire qu’il n’existe aucune configuration stable. Elles deviennent seulement très rares.</p>
+</div></section>
+</div>
+</div>
+</main>
+<script>
+const COL=["#1971C2","#E8700A","#1B8A5A","#D6336C","#7B3FA0"],GS=[3,4,5,6,8],KS=[1,2,3,4,6],SAMPLES=3000;
+let mode=0,cmp=0,fixK=3,fixG=3,alpha=.5,Nmax=100,run=0;
+const cache={};
+function estimate(k,n,G){
+  const V=1+k*n;if(V<=G)return 1;
+  const br=[-1],dp=[0];for(let v=1;v<V;v++){br[v]=(v-1)%k;dp[v]=((v-1)/k|0)+1}
+  const d=(a,b)=>br[a]===br[b]?Math.abs(dp[a]-dp[b]):dp[a]+dp[b];
+  const f=[...Array(G)].map(()=>new Array(G).fill(0)),occ=new Uint8Array(V),p=[];let ok=0;
+  for(let s=0;s<SAMPLES;s++){
+    for(let i=0;i<G;i++)for(let j=i+1;j<G;j++){
+      if(mode){f[i][j]=f[j][i]=0}else f[i][j]=f[j][i]=(Math.random()*3|0)-1}
+    if(mode)for(let i=0;i<G;i++){f[i][(i+1)%G]=1;f[i][(i+G-1)%G]=-alpha}
+    for(let i=0;i<G;i++){let v;do v=Math.random()*V|0;while(occ[v]);p[i]=v;occ[v]=1}
+    let stable=true;
+    for(let i=0;i<G&&stable;i++){
+      const r=f[i];if(r.every(x=>x===0))continue;
+      const score=x=>{let t=0;for(let j=0;j<G;j++)if(j!==i&&r[j])t+=r[j]/d(x,p[j]);return t};
+      const cur=score(p[i])+1e-9;
+      for(let v=0;v<V;v++)if(!occ[v]&&score(v)>cur){stable=false;break}
+    }
+    if(stable)ok++;
+    for(let i=0;i<G;i++)occ[p[i]]=0;
+  }
+  return ok/SAMPLES;
+}
+const $=id=>document.getElementById(id);
+const series=()=>(cmp?KS:GS).map((x,i)=>({k:cmp?x:fixK,G:cmp?fixG:x,c:COL[i],name:(cmp?"k = ":"G = ")+x}));
+const limit=G=>mode?0:3**(-G*(G-1)/2);
+function points(){const a=[];for(let n=1;n<=Nmax;n+=n<12?1:n<30?3:n<100?7:20)a.push(n);if(a[a.length-1]!==Nmax)a.push(Nmax);return a}
+const X=n=>55+n/Nmax*725,Y=v=>420-v*390;
+function draw(upto){
+  let h="";
+  for(let i=0;i<=5;i++){const n=Math.round(Nmax*i/5);h+=`<path d="M55 ${Y(i/5)}H780M${X(n)} 30V420" stroke="var(--grille)" fill="none"/><text x="47" y="${Y(i/5)+4}" text-anchor="end">${(i/5).toFixed(1)}</text><text x="${X(n)}" y="438" text-anchor="middle">${n}</text>`}
+  h+=`<path d="M55 420H792M55 420V14" stroke="var(--texte)" stroke-width="1.5"/><text x="418" y="456" text-anchor="middle">Longueur N de chaque branche</text>`;
+  for(const s of series()){
+    const pts=points().filter(n=>n<=upto&&1+s.k*n>s.G).map(n=>[X(n),Y(cache[[mode,alpha,s.k,n,s.G]])]).filter(q=>!isNaN(q[1]));
+    h+=`<path d="M55 ${Y(limit(s.G))}H780" stroke="${s.c}" stroke-dasharray="7 5" fill="none"/><polyline points="${pts.join(" ")}" fill="none" stroke="${s.c}" stroke-width="2.5"/>`+pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="2.8" fill="${s.c}"/>`).join("");
+  }
+  $("g").innerHTML=h;
+}
+function star(n){
+  const k=cmp?3:fixK,G=cmp?fixG:4,len=Math.min(n,12),step=95/len;let h="";
+  const at=(b,r)=>{const a=2*Math.PI*b/k-Math.PI/2;return[r*step*Math.cos(a),r*step*Math.sin(a)]};
+  for(let b=0;b<k;b++){const[x,y]=at(b,len);h+=`<path d="M0 0L${x} ${y}" stroke="#1971C2" opacity=".4"/>`;for(let r=1;r<=len;r++){const[u,v]=at(b,r);h+=`<circle cx="${u}" cy="${v}" r="3.4" fill="#1B8A5A" opacity=".45"/>`}}
+  for(let i=0;i<Math.min(G,k*len);i++){const[x,y]=at(i%k,len-((i/k|0)*3)%len);h+=`<g transform="translate(${x} ${y})"><circle r="7" fill="${COL[i%5]}"/><circle cx="-2.6" cy="-3" r="2.2" fill="#fff"/><circle cx="2.6" cy="-3" r="2.2" fill="#fff"/><circle cx="-2.6" cy="-3" r="1"/><circle cx="2.6" cy="-3" r="1"/></g>`}
+  $("star").innerHTML=h+'<circle r="5" fill="#12355B"/>';
+}
+function start(){
+  const id=++run,ns=points();let i=0;
+  $("leg").innerHTML=series().map(s=>`<b style="color:${s.c}">● ${s.name}</b> &nbsp; `).join("");
+  $("lim").textContent=mode?"Cycle +1 / −α : la fraction stable tend vers 0 pour tout α ≥ 0.":"Symétriques signées : la fraction stable tend vers la probabilité que toutes les affinités soient nulles, soit 3 puissance −G(G−1)/2.";
+  draw(0);
+  (function next(){
+    if(id!==run||i>=ns.length)return;
+    const n=ns[i++];
+    for(const s of series()){const key=[mode,alpha,s.k,n,s.G];if(!(key in cache))cache[key]=estimate(s.k,n,s.G)}
+    draw(n);star(n);setTimeout(next,60);
+  })();
+}
+function choix(el,labels,cur,set){
+  $(el).innerHTML="";labels.forEach(([t,v])=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-pressed",v===cur);b.onclick=()=>{set(v);ui();start()};$(el).append(b)});
+}
+function ui(){
+  choix("mode",[["Symétriques signées",0],["Cycle +1 / −α",1]],mode,v=>mode=v);
+  choix("cmp",[["selon G",0],["selon k",1]],cmp,v=>cmp=v);
+  $("fl").textContent=cmp?"Nombre de grenouilles G (fixé)":"Nombre de branches k (fixé)";
+  choix("fix",(cmp?GS:KS).map(x=>[x,x]),cmp?fixG:fixK,v=>cmp?fixG=v:fixK=v);
+  $("za").hidden=!mode;
+}
+$("al").onchange=e=>{alpha=+e.target.value;start()};$("al").oninput=e=>$("av").textContent=e.target.value;
+$("n").oninput=e=>$("nv").textContent=e.target.value;$("n").onchange=e=>{Nmax=+e.target.value;start()};
+$("play").onclick=start;ui();start();
+</script>
+</body>
+</html>
